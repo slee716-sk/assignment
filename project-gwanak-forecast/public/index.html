@@ -75,9 +75,9 @@
      <label class="field-label" for="point-zone">특정 정비구역</label><select id="point-zone"><option value="all">전체 구역</option></select>
      <label class="field-label" for="point-category">현재 정비사업 범주 · 후보지 포함</label><select id="point-category"><option value="all">전체</option></select>
      <label class="field-label" for="zone-layer-mode">지도에 표시할 정비 경계</label><select id="zone-layer-mode"><option value="active">그해 연말 지정 중인 구역</option><option value="history">지정·해제·지정 전 이력 모두</option><option value="off">경계 숨기기</option></select>
-     <label class="checkbox-row"><input type="checkbox" id="show-current-projects">현재 후보지·모아타운 등 참고 경계</label>
+     <label class="checkbox-row"><input type="checkbox" id="show-current-projects">2026 확보 자료의 후보지·모아타운 등 참고 경계</label>
      <div id="zone-year-explanation" class="zone-year-explanation"></div>
-     <p class="filter-explanation">지정·해제일로 연도별 상태를 바꿉니다. 경계 도형은 확보한 현재·해제 경계를 사용하며 과거 경계 변경 전체를 복원한 것은 아닙니다. 봉천13의 2025.10.23 이전 경계는 판정을 보류합니다.</p>
+     <p class="filter-explanation">분석 연도는 2015–2025년입니다. 2026년 지정된 신림5·신림6·신림8은 이 기간에 ‘지정 전’이며, 위 참고 경계를 켜거나 아래 필지 정보에서 2026 확보 자료를 선택해 확인할 수 있습니다. 과거 경계 변경 전체를 복원한 것은 아니며 봉천13의 2025.10.23 이전 경계는 판정을 보류합니다.</p>
     </div>
     <div role="tabpanel" id="filter-cases" aria-labelledby="filtertab-cases" class="point-filter-panel" hidden>
      <p class="filter-explanation">사례를 선택하면 그 장소로 이동하고 근거와 해석이 지도 옆에 표시됩니다. 입지 조건은 유지됩니다.</p><div id="hotspot-case-list" class="hotspot-case-list"></div>
@@ -118,10 +118,11 @@
  <div class="service-heading wrap"><div><p class="section-index">08 필지 정보</p><h2 id="parcel-service-title">관악구에서,<br>한 필지까지.</h2></div><div><p>행정동을 누르고, 지도를 따라 한 필지까지 들어가 보세요.<br>정비 이력과 접근성, 집 주변 50m·500m의 환경을 확인합니다.</p><span class="service-model-note">2026 소유권 이전 확률은 예측모형 산출 후 연결합니다.</span></div></div>
  <div class="service-shell">
   <div class="service-topline"><nav id="service-breadcrumb" aria-label="필지 지도 탐색 위치"><button type="button" id="service-home">관악구 전체</button><span aria-hidden="true">→</span><button type="button" id="service-dong-back" disabled>행정동 선택</button><span aria-hidden="true">→</span><span id="service-parcel-crumb">필지 선택</span></nav><label for="service-dong-select" class="sr-only">조회할 행정동</label><select id="service-dong-select"><option value="">행정동 바로 선택</option></select></div>
+  <div class="service-renewal-toolbar" aria-label="정비구역 기준시점과 경계 표시"><label for="service-renewal-date">정비 판정시점</label><select id="service-renewal-date"><option value="2026-11-29">2026 확보 자료</option><option value="2025-12-31">2025년 말 · 분석 기준</option></select><label for="service-renewal-layer">경계 표시</label><select id="service-renewal-layer"><option value="all">법정 구역 + 관련사업</option><option value="legal">법정 지정 구역만</option><option value="off">경계 숨기기</option></select><span id="service-renewal-count"></span><span class="service-renewal-key"><i></i>법정 지정 <i></i>후보·모아타운·소규모·해제 등 참고</span></div>
   <div class="service-layout">
    <div class="service-stage" id="service-stage" data-level="district" aria-busy="true">
     <canvas id="service-canvas" tabindex="0" role="img" aria-label="관악구 필지 정보 지도. 행정동을 클릭하면 확대되고, 필지를 클릭하면 정보가 표시됩니다. 행정동과 필지는 옆 선택 메뉴로도 고를 수 있습니다."></canvas>
-    <svg id="service-vector" aria-hidden="false"><g id="service-dong-shapes"></g><g id="service-map-labels" aria-hidden="true"></g></svg>
+    <svg id="service-vector" aria-hidden="false"><g id="service-dong-shapes"></g><g id="service-renewal-shapes" aria-hidden="true"></g><g id="service-map-labels" aria-hidden="true"></g></svg>
     <div class="service-map-heading"><span id="service-level-label">01 관악구 전체</span><b id="service-map-prompt">지도에서 행정동을 선택하세요</b></div>
     <div class="service-map-tools"><button type="button" id="service-zoom-in" aria-label="필지 지도 확대">+</button><button type="button" id="service-zoom-out" aria-label="필지 지도 축소">−</button><button type="button" id="service-fit" aria-label="현재 선택 범위에 지도 맞추기">↺</button></div>
     <div class="service-radius-tools" id="service-radius-tools" hidden><span>주변 보기</span><button type="button" data-service-radius="50" aria-pressed="true">50m</button><button type="button" data-service-radius="500" aria-pressed="false">500m</button></div>
@@ -137,7 +138,7 @@
    </aside>
   </div>
  </div>
- <div class="service-source wrap"><p><b>자료 기준</b> 행정동 경계 2025.01.01 · 필지 경계는 QGIS 확보본 · 필지별 개별공시지가·법정 정비상태·지하철 보행거리·용도혼합도는 2025년 자료입니다. 혼합도는 2024년 말까지 사용승인된 주변 건물로 산출했습니다.</p><p>주변 시설은 2026년 10월 건축물대장의 층별 세부 용도를 사용해 주택 안 상가층도 포함합니다. 같은 용도가 기재된 건물 수로, 업소 수·상호·영업 여부와 다릅니다. 시설·공원 대표점의 직선 반경이며 보행거리와 구분합니다. 같은 필지의 여러 건물은 각각 확인합니다.</p></div>
+ <div class="service-source wrap"><p><b>자료 기준</b> 행정동 경계 2025.01.01 · 필지 경계는 QGIS 확보본 · 정비 판정은 2026 확보 자료/2025년 말 중 선택합니다. 2026.11.29 정리본에 포함된 지정·해제 이력이며 실시간 갱신 자료가 아닙니다. 개별공시지가·지하철 보행거리·용도혼합도는 2025년, 혼합도 주변 건물은 2024년 말까지 사용승인 기준입니다.</p><p>주변 시설은 2026년 10월 건축물대장의 층별 세부 용도를 사용해 주택 안 상가층도 포함합니다. 같은 용도가 기재된 건물 수로, 업소 수·상호·영업 여부와 다릅니다. 시설·공원 대표점의 직선 반경이며 보행거리와 구분합니다. 같은 필지의 여러 건물은 각각 확인합니다.</p></div>
 </section>
 </main>
 <footer class="site-footer"><div class="wrap"><div class="footer-main"><div><a class="wordmark" href="#home">LauD<span class="brand-dot" aria-hidden="true"></span></a><p>집의 다음 주인<br>관악구 단독·다가구·다세대 소유권 이전 아틀라스</p></div><div><b>2026 스마트도시 데이터</b><p>박병주 · 서정원 · 이수경<br>자료·분석 정리 기준 2026.12.11</p></div><div class="footer-links"><a href="https://app.notion.com/p/42032921929280d5b047fc6239985230" target="_blank" rel="noopener">프로젝트 제안서 ↗</a><a href="https://app.notion.com/p/42432921929280069dcbd5dca5b5b89c" target="_blank" rel="noopener">20261127 진행 상황 공유 ↗</a><a href="https://github.com/slee716-sk/assignment/tree/main/project-gwanak-forecast" target="_blank" rel="noopener">분석 서비스 코드 ↗</a><a href="data/manifest.json" download>공개 집계 자료 설명 ↓</a></div></div><div class="footer-bottom"><span>© LauD. 공간 배경: © OpenStreetMap contributors · 서울시·국토교통부</span><span>서울플랜+ 정비 경계: 공공누리 제4유형 · 법적 효력 없음</span><a href="#home">맨 위로 ↑</a></div></div></footer>

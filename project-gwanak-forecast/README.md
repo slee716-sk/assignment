@@ -40,7 +40,9 @@
 
 ## 기준 자료와 범위
 
-필지를 선택하면 정보 맨 위에서 **2025년 개별공시지가와 법정 정비구역 안·밖·일부 겹침·경계 미확인**을 함께 확인한다. 공시지가는 필지 원자료에 직접 연결해 건물 선택과 관계없이 유지하며, 45,064필지 중 44,925필지에 값이 있다. 나머지 139필지는 자료 없음으로 표시한다. 화면은 만원/㎡와 원/㎡를 병기하고, 정비구역 판정은 2025년 말 기준이다.
+필지를 선택하면 정보 맨 위에서 **2025년 개별공시지가와 법정 정비구역 안·밖·일부 겹침·경계 미확인**을 함께 확인한다. 공시지가는 필지 원자료에 직접 연결해 건물 선택과 관계없이 유지하며, 45,064필지 중 44,925필지에 값이 있다. 나머지 139필지는 자료 없음으로 표시한다. 화면은 만원/㎡와 원/㎡를 병기한다. 정비 판정은 **2026 확보 자료(기본) / 2025년 말**을 전환하며, 법정 경계와 관련사업 참고 경계를 지도에 구분해 표시한다.
+
+정비구역 누락 점검에서 2026년에 지정된 신림5·신림6·신림8이 2025년 말 판정에서는 구역 밖으로 표시되는 원인을 확인했다. 원본 QGIS의 현재 사업 93건(모아타운 6·소규모 39 포함)은 누락 없이 대조했으며, 별도 취소 검토 2건과 해제 이력을 참고 경계로 표시한다. 필지에는 사업 이름·종류·단계도 표시한다. 2015–2025 분석 지도와 기존 Gi*·정비 분류는 유지한다. ‘건물 비율 이전율’ 표기는 ‘건물 환산 이전 비율’로 명확히 하고 환산 예시를 정비 이력 비교 화면에 추가했다.
 
 [Notion 제안서](https://app.notion.com/p/42032921929280d5b047fc6239985230), [20261127 진행 상황 공유](https://app.notion.com/p/42432921929280069dcbd5dca5b5b89c), 2026-12-11 로컬 정리, 통합 QGIS·실제 분석 산출물을 대조했다.
 계획에만 남은 2026 예측 수치·성능평가·LISA·신축 2년 안 첫 이전 지표는 제외했다. 후속 예측 서비스를 위한 빈 확률 칸과 필지 조회 화면을 별도로 구성했다.
@@ -74,6 +76,7 @@
 | `public/data/service-areas.json`, `service-neighborhoods.json`, `service-facilities.json` | 21개 행정동·필지 연결, 2025년 주변 구성, QGIS 시설 주용도·공원 |
 | `public/data/service-floor-uses.json` | 2026.10 층별 세부 용도·면적, 익명 건물 위치·연결 방식. 원본 PK·PNU 제외 |
 | `public/data/service-parcel-prices.json`, `scripts/prepare-parcel-prices.mjs` | 2025년 필지별 공시지가의 익명 배열·로컬 연결 변환 |
+| `public/data/service-renewal.json`, `public/renewal-reference.js`, `scripts/prepare-renewal-reference.mjs` | 20개 법정 이력·93개 관련사업·2개 취소 참고 경계, 기준시점·레이어 전환 |
 | `public/data/mix-evidence.json` | 유형별 50m·500m 회귀 방향과 해석 범위 |
 | `public/data/relationships.json` | 팀 분석에서 확인한 관계·조건·근거 그림·해석 범위 |
 | `public/data/indicator-evidence.json` | 지표별 기존 근거·현재 범위에서 읽을 방법·원본 그림 |
@@ -106,6 +109,7 @@ node scripts/verify-view-analysis.mjs
 node scripts/verify-journey.mjs
 node scripts/verify-parcel-service.mjs
 node scripts/verify-floor-facilities.mjs
+node scripts/verify-renewal-reference.mjs
 $env:PORT = '8766'
 node scripts/serve.mjs
 ```

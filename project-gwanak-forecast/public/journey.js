@@ -50,7 +50,8 @@ export function mountJourney({onStep,onView,onMetric,onAdjustment}){
   group('journey-case-results','cases',[$('case-detail'),caseEmpty]);
   resultScroll.append(houseKpis);
   const hotspotResults=make('section','journey-hotspot-results');hotspotResults.id='journey-hotspot-results';resultScroll.append(hotspotResults);
-  group('journey-renewal-results','renewal',[$('scope-comparison'),legal]);
+  const renewalResults=group('journey-renewal-results','renewal',[$('scope-comparison'),legal]);
+  renewalResults.insertAdjacentHTML('afterbegin','<p class="journey-rate-explanation">건물 환산 이전 비율은 호별 이전을 건물 한 동 분량으로 환산한 과거 지표입니다. 8호 다세대에서 2호가 이전되면 0.25동으로 세고, 관측한 건물 수와 기간으로 나눕니다.</p>');
   group('journey-location-results','location',[$('main-bin-section'),$('mix-dual-section'),binDetails]);
   const trendGroup=group('journey-trend-results','distribution location cases',[trend]);trendGroup.dataset.journeyView='building';
   const evidence=make('details','journey-evidence','<summary>기존 분석 근거와 해석</summary>');evidence.id='journey-evidence';evidence.dataset.journeyFor='renewal location';evidence.append($('relationship-detail'),$('mix-overview'));resultScroll.append(evidence);

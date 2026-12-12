@@ -1,14 +1,15 @@
 import {loadJSON} from './data-store.js';
 import {pathRings,containsPoint,interiorPoint,parcelPath,shapesOverlap} from './parcel-geometry.js';
 import {parcelRenewal,facilitySummary,floorFacilitySummary} from './parcel-info.js';
+import {renewalReferenceLayers} from './renewal-reference.js';
 
 const $=id=>document.getElementById(id);
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const number=(n,d=0)=>Number.isFinite(n)?n.toLocaleString('ko-KR',{maximumFractionDigits:d,minimumFractionDigits:d}):'자료 없음';
 const parcelName=i=>'필지 #'+String(i+1).padStart(5,'0');
 const houseName=i=>'집 #'+String(i+1).padStart(5,'0');
-let data,base,parcels,areas,neighbors,context,floors,parcelPrices,map,rows,canvas,ctx,stage,transform,currentFloorSummary,animation=0,frame=0;
-const s={dong:null,parcel:null,building:null,radius:50,facilityUse:'all',view:[0,0,880,750]};
+let data,base,parcels,areas,neighbors,context,floors,parcelPrices,renewalData,map,rows,canvas,ctx,stage,transform,currentFloorSummary,animation=0,frame=0;
+const s={dong:null,parcel:null,building:null,radius:50,facilityUse:'all',renewalDate:'2026-11-29',renewalLayer:'all',view:[0,0,880,750]};
 const shapes=new Map(),paint=new Map(),parcelLists=new Map();
 let dongRings=[],zoneRings=[],currentParcels=[],activeFacilities=[],drag=null,started=false,hoverDong=-1;
 
@@ -90,6 +91,12 @@ function draw(){
 function renderVector(){
   $('service-dong-shapes').setAttribute('aria-hidden',String(s.dong!==null));hoverDong=-1;
   $('service-dong-shapes').innerHTML=areas.dongs.map((d,i)=>`<path d="${d.path}" data-service-dong="${i}" class="${s.dong===null?'service-dong-choice':s.dong===i?'service-dong-selected':'service-dong-context'}" role="button" tabindex="${s.dong===null?'0':'-1'}" aria-label="${esc(d.name)} 선택, ${number(d.parcels)}필지"/>`).join('');
+  const layers=renewalReferenceLayers(renewalData,s.renewalDate);
+  $('service-renewal-count').textContent=`법정 ${layers.legal.length} · 참고 ${layers.related.length}도형`;
+  const reference=s.renewalLayer==='all'?layers.related.map(z=>`<path d="${z.path}" class="service-renewal-line service-renewal-reference" data-renewal-name="${esc(z.name)}" data-renewal-kind="${z.referenceKind}"/>`).join(''):'';
+  const legal=s.renewalLayer!=='off'?layers.legal.map(z=>`<path d="${z.path}" class="service-renewal-line service-renewal-legal" data-renewal-name="${esc(z.name)}" data-renewal-kind="legal"/>`).join(''):'';
+  $('service-renewal-shapes').innerHTML=reference+legal;
+  stage.dataset.renewalDate=s.renewalDate;stage.dataset.legalZones=layers.legal.length;
   const dongs=s.dong===null?areas.dongs:s.parcel===null&&s.dong>=0?[areas.dongs[s.dong]]:[];
   let labels=dongs.map(d=>`<text x="${d.label[0]}" y="${d.label[1]}" class="service-dong-label">${esc(d.name)}</text>`).join('');
   if(s.dong!==null)for(const station of map.stations){if(station.opened>'2025-12-31')continue;labels+=`<text x="${station.x}" y="${station.y}" class="service-station-label">▪ ${esc(station.name)}역</text>`;}
@@ -129,16 +136,17 @@ function render(){
 }
 function renderDetails(){
   const record=parcels.records[s.parcel],members=record[7],center=selectedCenter(),p=s.building===null?null:data.points[s.building],r=s.building===null?null:rows[s.building];
-  const renewal=parcelRenewal(ringsFor(s.parcel),zoneRings,2025),facilities=facilitySummary(context,center);
+  const renewal=parcelRenewal(ringsFor(s.parcel),zoneRings,s.renewalDate),facilities=facilitySummary(context,center);
   currentFloorSummary=floorFacilitySummary(floors,center);
   if(s.facilityUse!=='all'&&!currentFloorSummary.counts.some(v=>v.index===+s.facilityUse))s.facilityUse='all';
-  const relatedZones=[...map.zones,...zoneRings.filter(z=>z.end&&z.end<='2025-12-31').map(z=>({...z,type:'해제구역'}))];
-  const related=[...new Set(relatedZones.filter(z=>shapesOverlap(ringsFor(s.parcel),z.rings)).map(z=>z.type))];
+  const relatedZones=renewalReferenceLayers(renewalData,s.renewalDate).related;
+  const related=relatedZones.filter(z=>shapesOverlap(ringsFor(s.parcel),z.rings));
+  const relatedTypes=[...new Set(related.map(z=>z.type))],dateLabel=s.renewalDate==='2025-12-31'?'2025년 말':'2026 확보 자료';
   const mix=s.building===null?[null,null]:neighbors.records[s.building];
   const parcelPrice=parcelPrices.records[s.parcel];
-  let html=`<section class="service-detail-section" id="service-parcel-basics"><h4>이 필지의 공시지가·정비구역</h4><dl class="service-detail-list"><div><dt>개별공시지가<small>2025년 · 토지 1㎡당</small></dt><dd class="service-price-value" id="service-parcel-price" data-year="2025">${parcelPrice===null?'자료 없음':`<b>${number(parcelPrice/10000,2)} 만원/㎡</b><small>${number(parcelPrice)} 원/㎡</small>`}</dd></div><div><dt>법정 정비구역</dt><dd class="service-renewal-state">${renewal.state}</dd></div>${renewal.names.length?`<div><dt>구역명</dt><dd>${renewal.names.map(esc).join(' · ')}</dd></div>`:''}<div><dt>관련사업 경계</dt><dd>${related.length?related.map(esc).join(' · '):'확인된 경계와 겹침 없음'}</dd></div></dl><p class="micro">공시지가는 선택한 필지의 값입니다. 법정 정비구역은 2025년 말 기준으로 필지 경계와 겹침을 판정합니다. 관련사업은 확보한 후보지·해제·현재 사업 경계입니다.</p></section>`;
+  let html=`<section class="service-detail-section" id="service-parcel-basics"><h4>이 필지의 공시지가·정비구역</h4><dl class="service-detail-list"><div><dt>개별공시지가<small>2025년 · 토지 1㎡당</small></dt><dd class="service-price-value" id="service-parcel-price" data-year="2025">${parcelPrice===null?'자료 없음':`<b>${number(parcelPrice/10000,2)} 만원/㎡</b><small>${number(parcelPrice)} 원/㎡</small>`}</dd></div><div><dt>법정 정비구역<small>${dateLabel}</small></dt><dd class="service-renewal-state">${renewal.state}</dd></div>${renewal.names.length?`<div><dt>구역명</dt><dd>${renewal.names.map(esc).join(' · ')}</dd></div>`:''}<div><dt>관련사업 경계</dt><dd>${relatedTypes.length?relatedTypes.map(esc).join(' · '):'확인된 참고 경계와 겹침 없음'}</dd></div></dl>${related.length?`<details class="service-related-projects" open><summary>겹치는 사업 이름 · ${related.length}개 경계</summary><ul>${related.map(z=>`<li><b>${esc(z.name)}</b><span>${esc(z.type)} · ${esc(z.stage||'단계 미확인')}${z.canceled?' · 조합 취소 '+esc(z.canceled):''}</span>${z.start&&z.dateMeaning?`<small>${esc(z.dateMeaning)} ${esc(z.start)}</small>`:''}</li>`).join('')}</ul></details>`:''}<p class="micro">법정 지정 여부는 ${dateLabel} 기준입니다. 후보지·모아타운·소규모·해제·취소 검토 등은 2026 확보 자료의 참고 경계로 별도 표시합니다. 법정 구역 밖이어도 관련사업과 겹칠 수 있습니다.</p></section>`;
   if(members.length){
-    html+=`<section class="service-detail-section"><h4>이 필지의 집</h4><label for="service-building-select" class="sr-only">필지 안에서 조회할 건물</label><select id="service-building-select">${members.map(i=>`<option value="${i}"${i===s.building?' selected':''}>${houseName(i)} · ${esc(data.dictionaries.kinds[data.points[i][2]])}</option>`).join('')}</select><dl class="service-detail-list"><div><dt>주택유형</dt><dd>${esc(data.dictionaries.kinds[p[2]])}</dd></div><div><dt>지하철 보행거리</dt><dd id="service-subway-distance">${r[8]===null?'자료 없음':number(r[8],1)+' m'}</dd></div><div><dt>건축연령</dt><dd>${p[3]===null?'자료 없음':number(2025-p[3])+'년'}</dd></div><div><dt>연면적</dt><dd>${p[4]===null?'자료 없음':number(p[4],1)+' ㎡'}</dd></div><div><dt>건물 정비 이력</dt><dd>${esc(data.dictionaries.states[r[5]]||'자료 없음')}</dd></div></dl><p class="micro">2025년 자료 · 거리는 기존 보행망 최단거리입니다. 필지 안 건물의 값이며, 여러 건물을 평균내지 않습니다.</p></section>`;
+    html+=`<section class="service-detail-section"><h4>이 필지의 집</h4><label for="service-building-select" class="sr-only">필지 안에서 조회할 건물</label><select id="service-building-select">${members.map(i=>`<option value="${i}"${i===s.building?' selected':''}>${houseName(i)} · ${esc(data.dictionaries.kinds[data.points[i][2]])}</option>`).join('')}</select><dl class="service-detail-list"><div><dt>주택유형</dt><dd>${esc(data.dictionaries.kinds[p[2]])}</dd></div><div><dt>지하철 보행거리</dt><dd id="service-subway-distance">${r[8]===null?'자료 없음':number(r[8],1)+' m'}</dd></div><div><dt>건축연령</dt><dd>${p[3]===null?'자료 없음':number(2025-p[3])+'년'}</dd></div><div><dt>연면적</dt><dd>${p[4]===null?'자료 없음':number(p[4],1)+' ㎡'}</dd></div><div><dt>건물 정비 이력<small>2025년 말 · 분석표</small></dt><dd>${esc(data.dictionaries.states[r[5]]||'자료 없음')}</dd></div></dl><p class="micro">2025년 자료 · 거리는 기존 보행망 최단거리입니다. 필지 안 건물의 값이며, 여러 건물을 평균내지 않습니다.</p></section>`;
   }else html+='<p class="service-empty-note">이 필지에는 분석 대상 주택이 연결되지 않았습니다. 지하철 보행거리와 용도혼합도 자료는 없으며, 주변 시설은 필지 내부 대표점을 중심으로 확인합니다.</p>';
   html+=`<section class="service-detail-section" id="service-neighborhood-info"><h4>주변 50m · 500m의 용도 구성</h4><p class="micro">${s.building===null?'필지 내부 대표점':houseName(s.building)} 중심 · 혼합도는 선택한 건물 제외</p><table><thead><tr><th scope="col">지표</th><th scope="col">50m</th><th scope="col">500m</th></tr></thead><tbody>${[
     ['주변 건물 수',0,'동',0],['용도혼합도',6,'',3],['주거 비중',2,'%',1],['상업 비중',3,'%',1],['업무 비중',4,'%',1],['기타 비중',5,'%',1]
@@ -170,6 +178,8 @@ function bind(){
   $('service-dong-back').addEventListener('click',()=>chooseDong(s.dong));
   $('service-dong-select').addEventListener('change',e=>e.target.value===''?goHome():chooseDong(+e.target.value));
   $('service-parcel-select').addEventListener('change',e=>{if(e.target.value!=='')chooseParcel(+e.target.value);});
+  $('service-renewal-date').addEventListener('change',e=>{s.renewalDate=e.target.value;render();});
+  $('service-renewal-layer').addEventListener('change',e=>{s.renewalLayer=e.target.value;renderVector();queueDraw();});
   $('service-zoom-in').addEventListener('click',()=>zoom(1.7));$('service-zoom-out').addEventListener('click',()=>zoom(1/1.7));$('service-fit').addEventListener('click',fit);
   document.querySelectorAll('[data-service-radius]').forEach(b=>b.addEventListener('click',()=>{s.radius=+b.dataset.serviceRadius;render();fit();}));
   $('service-dong-shapes').addEventListener('keydown',e=>{const p=e.target.closest('[data-service-dong]');if(p&&['Enter',' '].includes(e.key)){e.preventDefault();chooseDong(+p.dataset.serviceDong);}});
@@ -199,8 +209,9 @@ function bind(){
 async function init(){
   if(started)return;started=true;
   try{
-    [data,base,parcels,areas,neighbors,context,floors,parcelPrices,map,rows]=await Promise.all(['points','basemap','parcels','service-areas','service-neighborhoods','service-facilities','service-floor-uses','service-parcel-prices','map','years/2025'].map(n=>loadJSON('data/'+n+'.json')));
-    dongRings=areas.dongs.map(d=>pathRings(d.path));zoneRings=map.legalZones.map(z=>({...z,rings:pathRings(z.path)}));
+    [data,base,parcels,areas,neighbors,context,floors,parcelPrices,renewalData,map,rows]=await Promise.all(['points','basemap','parcels','service-areas','service-neighborhoods','service-facilities','service-floor-uses','service-parcel-prices','service-renewal','map','years/2025'].map(n=>loadJSON('data/'+n+'.json')));
+    dongRings=areas.dongs.map(d=>pathRings(d.path));zoneRings=renewalData.legal.map(z=>({...z,rings:pathRings(z.path)}));
+    renewalData={...renewalData,legal:zoneRings,projects:renewalData.projects.map(z=>({...z,rings:pathRings(z.path)})),canceled:renewalData.canceled.map(z=>({...z,rings:pathRings(z.path)}))};
     map={...map,zones:map.zones.map(z=>({...z,rings:pathRings(z.path)}))};
     areas.parcelDongs.forEach((d,i)=>{if(!parcelLists.has(d))parcelLists.set(d,[]);parcelLists.get(d).push(i);});
     $('service-dong-select').innerHTML='<option value="">행정동 바로 선택</option>'+areas.dongs.map((d,i)=>`<option value="${i}">${esc(d.name)} · ${number(d.parcels)}필지</option>`).join('')+(areas.unassignedParcels?`<option value="-1">행정동 경계 확인 필요 · ${number(areas.unassignedParcels)}필지</option>`:'');

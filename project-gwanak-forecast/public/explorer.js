@@ -332,7 +332,8 @@
     const current=total(visible),baseline=total(scopeObserved());
     renderScopeComparison();
     $('point-count').textContent=fmt(current.count,0);$('point-rate').textContent=current.rate===null?'—':fmt(current.rate,2)+(s.adjusted?'%p':'%');
-    $('point-rate-label').textContent=s.adjusted?'실제 − 기대 이전 비율':'건물 비율 이전율';
+    $('point-rate-label').textContent=s.adjusted?'실제 − 기대 이전 비율':'건물 환산 이전 비율';
+    $('point-rate-label').title='이전된 건물 몫 ÷ 관측 건물-연 × 100. 8호 다세대에서 2호가 이전되면 0.25동 분량이며, 같은 호의 연내 반복 이전은 한 번만 반영합니다.';
     const ratio=current.actual!==null&&baseline.actual>0?current.actual/baseline.actual:null;
     $('relationship-sentence').innerHTML=current.count?`${scopeLabel()} 전체 관측 집 ${fmt(baseline.actual)}%에 비해 현재 조건의 집은 ${fmt(current.actual)}%${ratio===null?'':` · <strong>${fmt(ratio)}배</strong>`}.<br><span class="micro">관측된 집단 차이이며 인과효과가 아닙니다.</span>`:'조건에 맞는 관측 집이 없습니다. 특정 정비구역 조건을 해제하거나 변수 범위·분석 범위를 넓혀보세요.';
     document.querySelector('#main-bin-section .chart-key').innerHTML=`<i></i>${scopeLabel('outside')} <i class="baseline-key"></i>${scopeLabel('inside')}`;

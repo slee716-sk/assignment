@@ -1,11 +1,13 @@
 import {pathRings,shapesOverlap,shapeContained,nearbyFacilities} from './parcel-geometry.js';
+import {renewalStatus} from './renewal-reference.js';
 export function parcelRenewal(rings,zones,year=2025){
-  const end=year+'-12-31',overlaps=[],uncertain=[];
+  const overlaps=[],uncertain=[];
   for(const zone of zones){
-    if(zone.start&&zone.start>end||zone.end&&zone.end<=end)continue;
+    const status=renewalStatus(zone,year);
+    if(status==='before'||status==='released')continue;
     const shape=zone.rings||pathRings(zone.path);
     if(!shapesOverlap(rings,shape))continue;
-    if(!zone.start||zone.boundaryStart&&zone.boundaryStart>end)uncertain.push(zone.name);
+    if(status==='uncertain')uncertain.push(zone.name);
     else overlaps.push({...zone,rings:shape});
   }
   const inside=overlaps.some(zone=>shapeContained(rings,zone.rings));

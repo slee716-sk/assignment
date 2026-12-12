@@ -7,7 +7,7 @@ const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;
 const number=(n,d=0)=>Number.isFinite(n)?n.toLocaleString('ko-KR',{maximumFractionDigits:d,minimumFractionDigits:d}):'자료 없음';
 const parcelName=i=>'필지 #'+String(i+1).padStart(5,'0');
 const houseName=i=>'집 #'+String(i+1).padStart(5,'0');
-let data,base,parcels,areas,neighbors,context,floors,map,rows,canvas,ctx,stage,transform,currentFloorSummary,animation=0,frame=0;
+let data,base,parcels,areas,neighbors,context,floors,parcelPrices,map,rows,canvas,ctx,stage,transform,currentFloorSummary,animation=0,frame=0;
 const s={dong:null,parcel:null,building:null,radius:50,facilityUse:'all',view:[0,0,880,750]};
 const shapes=new Map(),paint=new Map(),parcelLists=new Map();
 let dongRings=[],zoneRings=[],currentParcels=[],activeFacilities=[],drag=null,started=false,hoverDong=-1;
@@ -135,7 +135,8 @@ function renderDetails(){
   const relatedZones=[...map.zones,...zoneRings.filter(z=>z.end&&z.end<='2025-12-31').map(z=>({...z,type:'해제구역'}))];
   const related=[...new Set(relatedZones.filter(z=>shapesOverlap(ringsFor(s.parcel),z.rings)).map(z=>z.type))];
   const mix=s.building===null?[null,null]:neighbors.records[s.building];
-  let html=`<section class="service-detail-section"><h4>필지와 정비 이력</h4><dl class="service-detail-list"><div><dt>법정 정비구역</dt><dd class="service-renewal-state">${renewal.state}</dd></div>${renewal.names.length?`<div><dt>구역명</dt><dd>${renewal.names.map(esc).join(' · ')}</dd></div>`:''}<div><dt>관련사업 경계</dt><dd>${related.length?related.map(esc).join(' · '):'확인된 경계와 겹침 없음'}</dd></div></dl><p class="micro">2025년 말 법정 지정 · 필지 경계와 구역 경계의 겹침으로 판정. 관련사업은 확보한 후보지·해제·현재 사업 경계입니다.</p></section>`;
+  const parcelPrice=parcelPrices.records[s.parcel];
+  let html=`<section class="service-detail-section" id="service-parcel-basics"><h4>이 필지의 공시지가·정비구역</h4><dl class="service-detail-list"><div><dt>개별공시지가<small>2025년 · 토지 1㎡당</small></dt><dd class="service-price-value" id="service-parcel-price" data-year="2025">${parcelPrice===null?'자료 없음':`<b>${number(parcelPrice/10000,2)} 만원/㎡</b><small>${number(parcelPrice)} 원/㎡</small>`}</dd></div><div><dt>법정 정비구역</dt><dd class="service-renewal-state">${renewal.state}</dd></div>${renewal.names.length?`<div><dt>구역명</dt><dd>${renewal.names.map(esc).join(' · ')}</dd></div>`:''}<div><dt>관련사업 경계</dt><dd>${related.length?related.map(esc).join(' · '):'확인된 경계와 겹침 없음'}</dd></div></dl><p class="micro">공시지가는 선택한 필지의 값입니다. 법정 정비구역은 2025년 말 기준으로 필지 경계와 겹침을 판정합니다. 관련사업은 확보한 후보지·해제·현재 사업 경계입니다.</p></section>`;
   if(members.length){
     html+=`<section class="service-detail-section"><h4>이 필지의 집</h4><label for="service-building-select" class="sr-only">필지 안에서 조회할 건물</label><select id="service-building-select">${members.map(i=>`<option value="${i}"${i===s.building?' selected':''}>${houseName(i)} · ${esc(data.dictionaries.kinds[data.points[i][2]])}</option>`).join('')}</select><dl class="service-detail-list"><div><dt>주택유형</dt><dd>${esc(data.dictionaries.kinds[p[2]])}</dd></div><div><dt>지하철 보행거리</dt><dd id="service-subway-distance">${r[8]===null?'자료 없음':number(r[8],1)+' m'}</dd></div><div><dt>건축연령</dt><dd>${p[3]===null?'자료 없음':number(2025-p[3])+'년'}</dd></div><div><dt>연면적</dt><dd>${p[4]===null?'자료 없음':number(p[4],1)+' ㎡'}</dd></div><div><dt>건물 정비 이력</dt><dd>${esc(data.dictionaries.states[r[5]]||'자료 없음')}</dd></div></dl><p class="micro">2025년 자료 · 거리는 기존 보행망 최단거리입니다. 필지 안 건물의 값이며, 여러 건물을 평균내지 않습니다.</p></section>`;
   }else html+='<p class="service-empty-note">이 필지에는 분석 대상 주택이 연결되지 않았습니다. 지하철 보행거리와 용도혼합도 자료는 없으며, 주변 시설은 필지 내부 대표점을 중심으로 확인합니다.</p>';
@@ -198,7 +199,7 @@ function bind(){
 async function init(){
   if(started)return;started=true;
   try{
-    [data,base,parcels,areas,neighbors,context,floors,map,rows]=await Promise.all(['points','basemap','parcels','service-areas','service-neighborhoods','service-facilities','service-floor-uses','map','years/2025'].map(n=>loadJSON('data/'+n+'.json')));
+    [data,base,parcels,areas,neighbors,context,floors,parcelPrices,map,rows]=await Promise.all(['points','basemap','parcels','service-areas','service-neighborhoods','service-facilities','service-floor-uses','service-parcel-prices','map','years/2025'].map(n=>loadJSON('data/'+n+'.json')));
     dongRings=areas.dongs.map(d=>pathRings(d.path));zoneRings=map.legalZones.map(z=>({...z,rings:pathRings(z.path)}));
     map={...map,zones:map.zones.map(z=>({...z,rings:pathRings(z.path)}))};
     areas.parcelDongs.forEach((d,i)=>{if(!parcelLists.has(d))parcelLists.set(d,[]);parcelLists.get(d).push(i);});

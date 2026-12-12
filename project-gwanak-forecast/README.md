@@ -40,6 +40,8 @@
 
 ## 기준 자료와 범위
 
+필지를 선택하면 정보 맨 위에서 **2025년 개별공시지가와 법정 정비구역 안·밖·일부 겹침·경계 미확인**을 함께 확인한다. 공시지가는 필지 원자료에 직접 연결해 건물 선택과 관계없이 유지하며, 45,064필지 중 44,925필지에 값이 있다. 나머지 139필지는 자료 없음으로 표시한다. 화면은 만원/㎡와 원/㎡를 병기하고, 정비구역 판정은 2025년 말 기준이다.
+
 [Notion 제안서](https://app.notion.com/p/42032921929280d5b047fc6239985230), [20261127 진행 상황 공유](https://app.notion.com/p/42432921929280069dcbd5dca5b5b89c), 2026-12-11 로컬 정리, 통합 QGIS·실제 분석 산출물을 대조했다.
 계획에만 남은 2026 예측 수치·성능평가·LISA·신축 2년 안 첫 이전 지표는 제외했다. 후속 예측 서비스를 위한 빈 확률 칸과 필지 조회 화면을 별도로 구성했다.
 [현재 화면과 발표 흐름](docs/building-hotspot-explorer.md), [제안서 포함·변경·제외 대조](docs/proposal-coverage.md), [QGIS 대조표](docs/qgis-scope.md).
@@ -71,6 +73,7 @@
 | `public/data/parcels.json` | 필지 정보 지도의 익명 도형·건물 연결 자료. 기존 집 지도와 별도 |
 | `public/data/service-areas.json`, `service-neighborhoods.json`, `service-facilities.json` | 21개 행정동·필지 연결, 2025년 주변 구성, QGIS 시설 주용도·공원 |
 | `public/data/service-floor-uses.json` | 2026.10 층별 세부 용도·면적, 익명 건물 위치·연결 방식. 원본 PK·PNU 제외 |
+| `public/data/service-parcel-prices.json`, `scripts/prepare-parcel-prices.mjs` | 2025년 필지별 공시지가의 익명 배열·로컬 연결 변환 |
 | `public/data/mix-evidence.json` | 유형별 50m·500m 회귀 방향과 해석 범위 |
 | `public/data/relationships.json` | 팀 분석에서 확인한 관계·조건·근거 그림·해석 범위 |
 | `public/data/indicator-evidence.json` | 지표별 기존 근거·현재 범위에서 읽을 방법·원본 그림 |

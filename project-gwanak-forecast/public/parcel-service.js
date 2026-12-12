@@ -1,14 +1,14 @@
 import {loadJSON} from './data-store.js';
 import {pathRings,containsPoint,interiorPoint,parcelPath,shapesOverlap} from './parcel-geometry.js';
-import {parcelRenewal,facilitySummary} from './parcel-info.js';
+import {parcelRenewal,facilitySummary,floorFacilitySummary} from './parcel-info.js';
 
 const $=id=>document.getElementById(id);
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const number=(n,d=0)=>Number.isFinite(n)?n.toLocaleString('ko-KR',{maximumFractionDigits:d,minimumFractionDigits:d}):'자료 없음';
 const parcelName=i=>'필지 #'+String(i+1).padStart(5,'0');
 const houseName=i=>'집 #'+String(i+1).padStart(5,'0');
-let data,base,parcels,areas,neighbors,context,map,rows,canvas,ctx,stage,transform,animation=0,frame=0;
-const s={dong:null,parcel:null,building:null,radius:50,view:[0,0,880,750]};
+let data,base,parcels,areas,neighbors,context,floors,map,rows,canvas,ctx,stage,transform,currentFloorSummary,animation=0,frame=0;
+const s={dong:null,parcel:null,building:null,radius:50,facilityUse:'all',view:[0,0,880,750]};
 const shapes=new Map(),paint=new Map(),parcelLists=new Map();
 let dongRings=[],zoneRings=[],currentParcels=[],activeFacilities=[],drag=null,started=false,hoverDong=-1;
 
@@ -73,8 +73,9 @@ function draw(){
     if(s.parcel!==null){
       const center=selectedCenter(),r=s.radius/10;
       ctx.beginPath();ctx.arc(...center,r,0,Math.PI*2);ctx.fillStyle='rgba(206,78,11,.035)';ctx.fill();ctx.strokeStyle='#ce4e0b';ctx.lineWidth=1.2/k;ctx.setLineDash([5/k,4/k]);ctx.stroke();ctx.setLineDash([]);
-      ctx.fillStyle='#514b44';
-      for(const p of activeFacilities){if(Math.hypot(p[0]-center[0],p[1]-center[1])>r)continue;ctx.beginPath();ctx.arc(p[0],p[1],2/k,0,Math.PI*2);ctx.fill();}
+      ctx.fillStyle=s.facilityUse==='all'?'#514b44':'#ce4e0b';let facilityCount=0;
+      for(const p of activeFacilities){if(Math.hypot(p[0]-center[0],p[1]-center[1])>r)continue;ctx.beginPath();ctx.arc(p[0],p[1],2.5/k,0,Math.PI*2);ctx.fill();facilityCount++;}
+      canvas.dataset.facilityCount=facilityCount;canvas.dataset.facilitySource='floor';canvas.dataset.facilityUse=s.facilityUse;
       ctx.fillStyle='rgba(206,78,11,.3)';ctx.strokeStyle='#ce4e0b';ctx.lineWidth=2.2/k;ctx.fill(paintFor(s.parcel),'evenodd');ctx.stroke(paintFor(s.parcel));
       const members=parcels.records[s.parcel][7];
       for(const i of members){const p=data.points[i];ctx.fillStyle=i===s.building?'#ce4e0b':'#191919';ctx.fillRect(p[0]-3/k,p[1]-3/k,6/k,6/k);ctx.strokeStyle='#fff';ctx.lineWidth=1/k;ctx.strokeRect(p[0]-3/k,p[1]-3/k,6/k,6/k);}
@@ -102,7 +103,7 @@ function chooseDong(index){
 }
 function goHome(){s.dong=null;s.parcel=null;s.building=null;currentParcels=[];activeFacilities=[];render();fit();}
 function chooseParcel(index){
-  s.parcel=index;s.building=parcels.records[index][7][0]??null;s.radius=50;
+  s.parcel=index;s.building=parcels.records[index][7][0]??null;s.radius=50;s.facilityUse='all';
   render();$('service-panel').scrollTop=0;fit();
 }
 function chooseBuilding(index){s.building=index;render();fit();}
@@ -114,7 +115,7 @@ function render(){
   $('service-parcel-crumb').textContent=s.parcel!==null?parcelName(s.parcel):'필지 선택';
   $('service-level-label').textContent=level==='district'?'01 관악구 전체':level==='dong'?'02 '+dongName():'03 '+parcelName(s.parcel);
   $('service-map-prompt').textContent=level==='district'?'지도에서 행정동을 선택하세요':level==='dong'?'필지를 누르면 정보를 확인할 수 있어요':dongName()+' · 선택한 필지와 주변 '+s.radius+'m';
-  $('service-map-status').textContent=level==='district'?'21개 행정동 · 동네를 클릭해 확대':level==='dong'?`${dongName()} · ${number(currentParcels.length)}필지 · 옅은 주황은 분석 주택이 연결된 필지`:`${parcelName(s.parcel)} · ${number(parcels.records[s.parcel][7].length)}동 연결 · 작은 점은 시설 용도 건물`;
+  $('service-map-status').textContent=level==='district'?'21개 행정동 · 동네를 클릭해 확대':level==='dong'?`${dongName()} · ${number(currentParcels.length)}필지 · 옅은 주황은 분석 주택이 연결된 필지`:`${parcelName(s.parcel)} · ${number(parcels.records[s.parcel][7].length)}동 연결 · 작은 점은 층별 용도 기재 건물`;
   $('service-panel-step').textContent=level==='district'?'관악구 → 행정동 → 필지':level==='dong'?'관악구 → '+dongName():'관악구 → '+dongName()+' → 필지';
   $('service-selection-title').textContent=level==='district'?'먼저 동네를 선택하세요.':level==='dong'?dongName()+'의 필지를 선택하세요.':parcelName(s.parcel);
   $('service-selection-description').textContent=level==='district'?'지도에서 행정동을 누르면 필지 경계가 펼쳐집니다.':level==='dong'?'필지 경계를 누르면 정비 이력과 주변 환경을 확인할 수 있습니다.':'같은 필지에 여러 건물이 있으면 건물을 바꾸어 확인하세요.';
@@ -128,7 +129,9 @@ function render(){
 }
 function renderDetails(){
   const record=parcels.records[s.parcel],members=record[7],center=selectedCenter(),p=s.building===null?null:data.points[s.building],r=s.building===null?null:rows[s.building];
-  const renewal=parcelRenewal(ringsFor(s.parcel),zoneRings,2025),facilities=facilitySummary(context,center);activeFacilities=facilities.around;
+  const renewal=parcelRenewal(ringsFor(s.parcel),zoneRings,2025),facilities=facilitySummary(context,center);
+  currentFloorSummary=floorFacilitySummary(floors,center);
+  if(s.facilityUse!=='all'&&!currentFloorSummary.counts.some(v=>v.index===+s.facilityUse))s.facilityUse='all';
   const relatedZones=[...map.zones,...zoneRings.filter(z=>z.end&&z.end<='2025-12-31').map(z=>({...z,type:'해제구역'}))];
   const related=[...new Set(relatedZones.filter(z=>shapesOverlap(ringsFor(s.parcel),z.rings)).map(z=>z.type))];
   const mix=s.building===null?[null,null]:neighbors.records[s.building];
@@ -139,11 +142,21 @@ function renderDetails(){
   html+=`<section class="service-detail-section" id="service-neighborhood-info"><h4>주변 50m · 500m의 용도 구성</h4><p class="micro">${s.building===null?'필지 내부 대표점':houseName(s.building)} 중심 · 혼합도는 선택한 건물 제외</p><table><thead><tr><th scope="col">지표</th><th scope="col">50m</th><th scope="col">500m</th></tr></thead><tbody>${[
     ['주변 건물 수',0,'동',0],['용도혼합도',6,'',3],['주거 비중',2,'%',1],['상업 비중',3,'%',1],['업무 비중',4,'%',1],['기타 비중',5,'%',1]
   ].map(([name,index,unit,d])=>`<tr><th scope="row">${name}</th>${mix.map(row=>`<td>${row&&row[index]!==null?number(row[index]*(unit==='%'?100:1),d)+unit:'자료 없음'}</td>`).join('')}</tr>`).join('')}</tbody></table><p class="micro">2025년 지표: 2024년 말까지 사용승인된 건물. 비중은 주변 연면적 기준이며, 혼합도가 높을수록 네 용도의 비중이 고릅니다.</p></section>`;
-  html+=`<section class="service-detail-section" id="service-facility-info"><h4>반경 안에는 어떤 시설이 있을까?</h4><p class="micro">GIS 건물 주용도 기준 · 시설 용도 건물 수</p>${facilities.counts.length?`<table><thead><tr><th scope="col">시설 용도</th><th scope="col">50m</th><th scope="col">500m</th></tr></thead><tbody>${facilities.counts.map(v=>`<tr><th scope="row">${esc(v.name)}</th><td>${number(v.values[0])}동</td><td>${number(v.values[1])}동</td></tr>`).join('')}</tbody></table>`:'<p class="micro">확보한 자료에서 반경 500m 안의 시설 용도 건물이 확인되지 않습니다.</p>'}`;
+  html+=`<section class="service-detail-section" id="service-facility-info"><h4>층별 용도로 본 주변 시설</h4><p class="micro">2026.10 건축물대장 층별개요 · 주택 안의 상가층 포함</p><label class="service-floor-label" for="service-facility-use">지도에 표시할 시설 용도</label><select id="service-facility-use"><option value="all">층별 세부 용도 전체</option>${currentFloorSummary.counts.map(v=>`<option value="${v.index}"${String(v.index)===s.facilityUse?' selected':''}>${esc(v.name)} · 500m ${number(v.values[1])}동</option>`).join('')}</select><p class="micro service-floor-filter-status" id="service-floor-filter-status" role="status"></p>${currentFloorSummary.counts.length?`<table id="service-floor-table"><thead><tr><th scope="col">층별 기재 용도</th><th scope="col">50m</th><th scope="col">500m</th></tr></thead><tbody>${currentFloorSummary.counts.map(v=>`<tr data-floor-row="${v.index}"><th scope="row"><button type="button" data-floor-use="${v.index}" aria-pressed="false">${esc(v.name)}</button></th><td title="용도 기재 면적 ${number(v.areas[0],1)}㎡">${number(v.values[0])}동</td><td title="용도 기재 면적 ${number(v.areas[1],1)}㎡">${number(v.values[1])}동</td></tr>`).join('')}</tbody></table>`:'<p class="micro">확보한 층별개요에서 반경 500m 안의 비주거 용도 기재가 확인되지 않습니다.</p>'}<p class="micro">같은 건물의 같은 용도는 한 번 셉니다. 한 건물에 여러 용도가 있을 수 있으며, 선택한 건물도 반경 집계에 포함됩니다. 업소 수·상호·영업 여부를 뜻하지 않습니다.${currentFloorSummary.approximate?` 500m 안 ${number(currentFloorSummary.approximate)}동은 필지 내 대표위치로 대체했습니다.`:''}</p><details class="service-main-use-reference"><summary>건물 주용도 기준 참고표</summary>${facilities.counts.length?`<table><thead><tr><th scope="col">건물 주용도</th><th scope="col">50m</th><th scope="col">500m</th></tr></thead><tbody>${facilities.counts.map(v=>`<tr><th scope="row">${esc(v.name)}</th><td>${number(v.values[0])}동</td><td>${number(v.values[1])}동</td></tr>`).join('')}</tbody></table>`:'<p class="micro">확인된 비주거 주용도 건물 없음</p>'}<p class="micro">QGIS 건물 주용도 기준으로, 주택 안의 상가층을 별도로 구분하지 않는 참고 집계입니다.</p></details>`;
   const parks=context.parks.filter(q=>Math.hypot(q.x-center[0],q.y-center[1])<=50).map(q=>({name:q.name,distance:Math.hypot(q.x-center[0],q.y-center[1])*10})).sort((a,b)=>a.distance-b.distance);
-  html+=`<div class="service-nearby-parks"><b>500m 안의 공원</b>${parks.length?parks.map(q=>`<span>${esc(q.name)} <small>${number(q.distance)}m${q.distance<=50?' · 50m 안':''}</small></span>`).join(''):'<span>등록 위치 기준으로 확인된 공원 없음</span>'}</div><p class="micro">직선 반경에 대표점이 포함된 건물·공원을 표시합니다. 업소 수가 아니며 주용도 미상·자료 누락은 포함하지 않습니다. 위 혼합도와 시설 집계는 자료와 기준 시점이 다릅니다.</p></section>`;
+  html+=`<div class="service-nearby-parks"><b>500m 안의 공원</b>${parks.length?parks.map(q=>`<span>${esc(q.name)} <small>${number(q.distance)}m${q.distance<=50?' · 50m 안':''}</small></span>`).join(''):'<span>등록 위치 기준으로 확인된 공원 없음</span>'}</div><p class="micro">시설·공원 대표점의 직선 반경입니다. 2025년 혼합도와 2026.10 층별 시설은 자료의 기준 시점·포함 대상이 다릅니다.</p></section>`;
   $('service-parcel-details').innerHTML=html;
   $('service-building-select')?.addEventListener('change',e=>chooseBuilding(+e.target.value));
+  $('service-facility-use').addEventListener('change',e=>{s.facilityUse=e.target.value;renderFloorSelection();queueDraw();});
+  $('service-floor-table')?.addEventListener('click',e=>{const button=e.target.closest('[data-floor-use]');if(button){s.facilityUse=s.facilityUse===button.dataset.floorUse?'all':button.dataset.floorUse;renderFloorSelection();queueDraw();}});
+  renderFloorSelection();
+}
+function renderFloorSelection(){
+  activeFacilities=currentFloorSummary.around.filter(row=>s.facilityUse==='all'||row[2].some(([i])=>i===+s.facilityUse));
+  const center=selectedCenter(),near=activeFacilities.filter(p=>Math.hypot(p[0]-center[0],p[1]-center[1])<=5).length;
+  $('service-facility-use').value=s.facilityUse;
+  $('service-floor-filter-status').textContent=(s.facilityUse==='all'?'전체 시설 용도':floors.uses[+s.facilityUse].name)+` · 50m ${number(near)}동 / 500m ${number(activeFacilities.length)}동`;
+  $('service-floor-table')?.querySelectorAll('[data-floor-use]').forEach(b=>{const active=b.dataset.floorUse===s.facilityUse;b.setAttribute('aria-pressed',String(active));b.closest('tr').classList.toggle('service-floor-active',active);});
 }
 function worldAt(event){const box=canvas.getBoundingClientRect();return [(event.clientX-box.left-transform.tx)/transform.k,(event.clientY-box.top-transform.ty)/transform.k];}
 function parcelAt(p){
@@ -185,7 +198,7 @@ function bind(){
 async function init(){
   if(started)return;started=true;
   try{
-    [data,base,parcels,areas,neighbors,context,map,rows]=await Promise.all(['points','basemap','parcels','service-areas','service-neighborhoods','service-facilities','map','years/2025'].map(n=>loadJSON('data/'+n+'.json')));
+    [data,base,parcels,areas,neighbors,context,floors,map,rows]=await Promise.all(['points','basemap','parcels','service-areas','service-neighborhoods','service-facilities','service-floor-uses','map','years/2025'].map(n=>loadJSON('data/'+n+'.json')));
     dongRings=areas.dongs.map(d=>pathRings(d.path));zoneRings=map.legalZones.map(z=>({...z,rings:pathRings(z.path)}));
     map={...map,zones:map.zones.map(z=>({...z,rings:pathRings(z.path)}))};
     areas.parcelDongs.forEach((d,i)=>{if(!parcelLists.has(d))parcelLists.set(d,[]);parcelLists.get(d).push(i);});

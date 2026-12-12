@@ -33,7 +33,9 @@
 - 내보내기: 현재 조건의 구간별 집계 CSV, 원본 PNG 23장.
 
 연구 주제·선정 이유·데이터와 전처리·지표와 식·분석 그림은 지도 앞에서 간략히 소개한다.
-분석 지도 바로 아래에 **간략한 결론 → 별도 필지 정보 지도**를 추가했다. [필지 정보 지도](https://gwanak-property-forecast.tnrud3.workers.dev/#parcel-service)는 관악구 전체 → 행정동 → 필지를 클릭하며 확대한다. 필지 정비 경계, 연결 건물의 지하철 보행거리·50m/500m 용도 구성, 시설 주용도와 공원 정보를 제공한다. 같은 필지의 여러 건물은 개별 선택한다. **2026년 이전 확률은 모형 산출 전으로 빈칸**이다. [자료와 동작 범위](docs/parcel-information-service.md).
+분석 지도 바로 아래에 **간략한 결론 → 별도 필지 정보 지도**를 추가했다. [필지 정보 지도](https://gwanak-property-forecast.tnrud3.workers.dev/#parcel-service)는 관악구 전체 → 행정동 → 필지를 클릭하며 확대한다. 필지 정비 경계, 연결 건물의 지하철 보행거리·50m/500m 용도 구성, 층별 세부 시설과 공원 정보를 제공한다. 같은 필지의 여러 건물은 개별 선택한다. **2026년 이전 확률은 모형 산출 전으로 빈칸**이다. [자료와 동작 범위](docs/parcel-information-service.md).
+
+주변 시설은 2026년 10월 층별개요의 소매점·휴게음식점·일반음식점·의원·학원 등 257개 용도를 27,976동에 연결했다. 분석 주택 4,942동의 비주거층도 포함한다. 시설 용도를 고르거나 표의 행을 누르면 지도에서 해당 건물을 강조한다. 같은 건물·같은 용도는 한 동으로 세며, 업소 수나 현재 영업 여부를 뜻하지 않는다. 건물 주용도 집계는 접힌 참고표로 제공한다.
 흑백·주황·1px 선, 카드·그림자 없는 화면. 원본 PNG의 색·범례는 보존했다.
 
 ## 기준 자료와 범위
@@ -68,6 +70,7 @@
 | `public/data/basemap.json` | QGIS 필지·도로 필지 도형만 포함, 화면 범위별 묶음 |
 | `public/data/parcels.json` | 필지 정보 지도의 익명 도형·건물 연결 자료. 기존 집 지도와 별도 |
 | `public/data/service-areas.json`, `service-neighborhoods.json`, `service-facilities.json` | 21개 행정동·필지 연결, 2025년 주변 구성, QGIS 시설 주용도·공원 |
+| `public/data/service-floor-uses.json` | 2026.10 층별 세부 용도·면적, 익명 건물 위치·연결 방식. 원본 PK·PNU 제외 |
 | `public/data/mix-evidence.json` | 유형별 50m·500m 회귀 방향과 해석 범위 |
 | `public/data/relationships.json` | 팀 분석에서 확인한 관계·조건·근거 그림·해석 범위 |
 | `public/data/indicator-evidence.json` | 지표별 기존 근거·현재 범위에서 읽을 방법·원본 그림 |
@@ -81,6 +84,7 @@
 | `scripts/verify-view-analysis.mjs` | 집별 독립 표시·동일 좌표 집 구분·결측·100m 핫스팟 검증 |
 | `scripts/verify-journey.mjs` | 단계 순서와 집/100m 표현 단위 제약 검증 |
 | `scripts/prepare-parcel-service.mjs`, `spatial-source.mjs`, `verify-parcel-service.mjs` | 수업 행정동·기존 QGIS·혼합도 연결 및 필지 정보 검증 |
+| `scripts/export-floor-locations.mjs`, `export-floor-uses.py`, `prepare-floor-facilities.mjs`, `verify-floor-facilities.mjs` | 층별 ZIP의 세부 용도 추출·익명 위치 연결·50m/500m 시설 검증 |
 | `scripts/prepare-basemap.mjs`, `verify-basemap.mjs`, `verify-mix-parcels.mjs` | 필지·도로 도형과 내부 연결·혼합도 비교 검증 |
 | `scripts/serve.mjs` | localhost 서버 |
 | `wrangler.jsonc` | 기존 이름 유지, `public/`만 발행 |
@@ -98,6 +102,7 @@ node scripts/verify-scope.mjs
 node scripts/verify-view-analysis.mjs
 node scripts/verify-journey.mjs
 node scripts/verify-parcel-service.mjs
+node scripts/verify-floor-facilities.mjs
 $env:PORT = '8766'
 node scripts/serve.mjs
 ```

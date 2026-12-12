@@ -64,7 +64,7 @@ const neighbors={year:2025,referenceDate:'2024-12-31',fields:['buildings','floor
 const context={asOf:'2026-12-12',asOfMeaning:'QGIS 확보본을 서비스로 내보낸 날짜',uses,facilities,parks,fields:['x','y','use'],source:'QGIS 건물_전체의 주용도·도형, 공원_관악구_도시공원',meaning:'시설 용도 건물의 대표점이 반경 안에 있는지 집계. 업소 수가 아니며 용도 미상 건물은 제외. 공원은 등록 위치 기준. 혼합도 산출 표본·시점과 다름.'};
 for(const [name,value]of [['service-areas',areas],['service-neighborhoods',neighbors],['service-facilities',context]])writeFileSync(path.join(dir,name+'.json'),JSON.stringify(value));
 const manifest=read('manifest');
-manifest.parcelService={areaSource:areas.source,areaAsOf:areas.asOf,selection:'관악구 → 행정동 → 필지. 필지 안 여러 건물의 속성은 개별 제공.',probability2026:null,probabilityStatus:'모형 미산출. 빈칸 유지.',neighborhoodYear:2025,neighborhoodReferenceDate:neighbors.referenceDate,facilitiesSource:context.source,facilitiesMeaning:context.meaning};
+manifest.parcelService={...(manifest.parcelService||{}),areaSource:areas.source,areaAsOf:areas.asOf,selection:'관악구 → 행정동 → 필지. 필지 안 여러 건물의 속성은 개별 제공.',probability2026:null,probabilityStatus:'모형 미산출. 빈칸 유지.',neighborhoodYear:2025,neighborhoodReferenceDate:neighbors.referenceDate,facilitiesSource:context.source,facilitiesMeaning:context.meaning};
 manifest.parcelSelection.status='별도 필지 정보 지도에서 사용. 기존 5단계 분석 지도는 집 단위 유지.';
 writeFileSync(path.join(dir,'manifest.json'),JSON.stringify(manifest));
 db.close();
